@@ -1,0 +1,54 @@
+package com.deva.mykhatha;
+
+import android.webkit.JavascriptInterface;
+
+public class WebAppInterface {
+    private final MainActivity activity;
+    private final DriveSyncManager driveSyncManager;
+    private boolean isDetail = false;
+    private boolean hasSheet = false;
+
+    public WebAppInterface(MainActivity activity, DriveSyncManager driveSyncManager) {
+        this.activity = activity;
+        this.driveSyncManager = driveSyncManager;
+    }
+
+    @JavascriptInterface
+    public void updateState(String viewMode, boolean sheetOpen) {
+        this.isDetail = "detail".equals(viewMode);
+        this.hasSheet = sheetOpen;
+    }
+
+    public boolean isDetail() {
+        return isDetail;
+    }
+
+    public boolean hasSheet() {
+        return hasSheet;
+    }
+
+    @JavascriptInterface
+    public void connectGoogleAccount() {
+        activity.runOnUiThread(activity::startGoogleSignIn);
+    }
+
+    @JavascriptInterface
+    public void disconnectGoogleAccount() {
+        activity.runOnUiThread(driveSyncManager::signOut);
+    }
+
+    @JavascriptInterface
+    public void autoSync(String jsonData) {
+        driveSyncManager.syncDataToDrive(jsonData);
+    }
+
+    @JavascriptInterface
+    public void restoreFromDrive() {
+        driveSyncManager.restoreFromDrive();
+    }
+
+    @JavascriptInterface
+    public boolean isSignedIn() {
+        return driveSyncManager.isSignedIn();
+    }
+}

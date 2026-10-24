@@ -1,0 +1,5 @@
+- [ ] Implement Google Sign-In & Drive Sync Manager (`DriveSyncManager.java`)
+- [ ] Implement WebView JavaScript Bridge (`WebAppInterface.java`)
+- [ ] Update `MainActivity.java` to attach JavaScript interface and handle authentication intents
+- [ ] Update `index.html` with Google Account connect button and auto-sync trigger on `save()`
+- [ ] Build and verify project compilation (`app:assembleDebug`)

@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>My Khata</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#1d4ed8">
+    <style>
+        :root{--bg:#f4f6fa;--card:#fff;--tx:#1b1f2a;--mu:#6b7280;--pri:#1d4ed8;--g:#15803d;--r:#c62828;--bd:#e5e7eb;--gb:#e8f5ec;--rb:#fdecec;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+        @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#10131a;--card:#1a1f2b;--tx:#eef0f5;--mu:#9aa3b2;--pri:#6c9bff;--g:#4ade80;--r:#ff7b7b;--bd:#2a3140;--gb:#14301f;--rb:#3a1a1a}}
+        :root[data-theme="dark"]{--bg:#10131a;--card:#1a1f2b;--tx:#eef0f5;--mu:#9aa3b2;--pri:#6c9bff;--g:#4ade80;--r:#ff7b7b;--bd:#2a3140;--gb:#14301f;--rb:#3a1a1a}
+        *{box-sizing:border-box}html,body{margin:0;height:100%}
+        body{background:var(--bg);color:var(--tx);font-family:system-ui,-apple-system,Roboto,Arial,sans-serif;font-size:16px}
+        #app{max-width:520px;margin:0 auto;min-height:100%;display:flex;flex-direction:column;position:relative}
+        header{background:var(--pri);color:#fff;padding:14px 16px;display:flex;align-items:center;gap:10px;position:sticky;top:0;z-index:5}
+        header h1{font-size:18px;margin:0;flex:1;font-weight:600}
+        header button{background:none;border:0;color:#fff;font-size:22px;padding:4px 8px}
+        .sum{display:flex;background:var(--card);margin:12px;border-radius:12px;border:1px solid var(--bd)}
+        .sum div{flex:1;padding:12px;text-align:center}.sum div+div{border-left:1px solid var(--bd)}
+        .sum small{display:block;color:var(--mu);font-size:12px}.sum b{font-size:18px}
+        .g{color:var(--g)}.r{color:var(--r)}
+        input,textarea{width:100%;padding:12px;border:1px solid var(--bd);border-radius:10px;background:var(--card);color:var(--tx);font-size:16px;font-family:inherit}
+        .search{margin:0 12px 8px}
+        .row{display:flex;align-items:center;gap:12px;padding:12px 16px;background:var(--card);border-bottom:1px solid var(--bd)}
+        .row.sel{background:var(--gb)!important}
+        .av{width:40px;height:40px;border-radius:50%;background:var(--pri);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:600;flex:none}
+        .row .nm{flex:1;min-width:0}.row .nm div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+        .row .nm small{color:var(--mu)}
+        .amt{text-align:right;font-weight:600}.amt small{display:block;font-weight:400;color:var(--mu);font-size:11px}
+        .empty{padding:40px 20px;text-align:center;color:var(--mu)}
+        .fab{position:fixed;bottom:calc(16px + env(safe-area-inset-bottom,0px));right:max(16px,calc(50% - 244px));background:var(--pri);color:#fff;border:0;border-radius:28px;padding:14px 22px;font-size:16px;font-weight:600;box-shadow:0 4px 14px rgba(0,0,0,.3)}
+        .bal{background:var(--card);margin:12px;border-radius:12px;padding:14px 16px;border:1px solid var(--bd);display:flex;justify-content:space-between;align-items:center}
+        .bal b{font-size:22px}
+        .colh,.ent{display:grid;grid-template-columns:1fr 92px 92px;gap:4px;padding:10px 16px;align-items:center}
+        .colh{font-size:12px;color:var(--mu);background:var(--bg)}
+        .ent{background:var(--card);border-bottom:1px solid var(--bd)}
+        .ent.sel{background:var(--gb)!important}
+        .ent small{color:var(--mu);display:block}
+        .ent .a{text-align:right;font-weight:600;padding:6px 4px;border-radius:6px}
+        .ent .gv{background:var(--rb);color:var(--r)}.ent .gt{background:var(--gb);color:var(--g)}
+        .bar{position:sticky;bottom:0;display:flex;gap:10px;padding:12px 12px calc(12px + env(safe-area-inset-bottom,0px));background:var(--bg);margin-top:auto}
+        .bar button{flex:1;padding:14px;border:0;border-radius:10px;color:#fff;font-size:16px;font-weight:600}
+        .bg{background:var(--r)}.bt{background:var(--g)}
+        .mask{position:fixed;inset:0;background:rgba(0,0,0,.5);display:flex;align-items:flex-end;justify-content:center;z-index:20}
+        .sheet{background:var(--bg);width:100%;max-width:520px;border-radius:16px 16px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:10px}
+        .sheet h2{margin:0;font-size:18px}.sheet label{font-size:13px;color:var(--mu)}
+        .btns{display:flex;gap:10px}.btns button{flex:1;padding:13px;border-radius:10px;border:1px solid var(--bd);font-size:16px;background:var(--card);color:var(--tx)}
+        .btns .p{background:var(--pri);color:#fff;border:0}.btns .d{color:var(--r)}
+        .err{color:var(--r);font-size:14px;min-height:18px}
+    </style></head><body><div id="app"></div>
+<script>
+    const KEY='khata_v1';const LAST_SYNC_KEY='khata_last_sync';let S={customers:[]};
+    try{const x=localStorage.getItem(KEY);if(x)S=JSON.parse(x)}catch(e){}
+    function save(){
+      try{
+        const json=JSON.stringify(S);
+        localStorage.setItem(KEY,json);
+        if(window.AndroidBridge && window.AndroidBridge.isSignedIn && window.AndroidBridge.isSignedIn()){
+          window.AndroidBridge.autoSync(json);
+        }
+      }catch(e){}
+    }
+    const $=s=>document.querySelector(s);
+    const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    const money=p=>'₹'+(Math.abs(p)/100).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});
+    const bal=c=>c.entries.reduce((s,e)=>s+(e.type==='gave'?e.amt:-e.amt),0);
+    const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+    const fmtT=t=>new Date(t).toLocaleString('en-IN',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'});
+    function localIso(t){const d=new Date(t),o=d.getTimezoneOffset()*60000;return new Date(d-o).toISOString().slice(0,16)}
+    let view='list',cur=null,q='',activeSheet=null,isSelectMode=false,selectedEntries=new Set();
+    let isListSelectMode=false,selectedCustomers=new Set();
+
+    function syncAndroidState(){
+      if(window.AndroidBridge && window.AndroidBridge.updateState){
+        window.AndroidBridge.updateState(view, activeSheet !== null);
+      }
+    }
+
+    if(!history.state) history.replaceState({view:'list'}, '', '');
+    window.onpopstate = e => {
+      if(e.state){
+        view = e.state.view || 'list';
+        cur = e.state.cur || null;
+      } else {
+        view = 'list';
+        cur = null;
+      }
+      if(view==='list'){ isSelectMode=false; selectedEntries.clear(); }
+      else { isListSelectMode=false; selectedCustomers.clear(); }
+      render();
+    };
+
+    function navigate(v, cId){
+      view = v;
+      cur = cId || null;
+      isSelectMode = false;
+      selectedEntries.clear();
+      isListSelectMode = false;
+      selectedCustomers.clear();
+      if(view === 'detail'){
+        history.pushState({view:'detail', cur: cur}, '', '');
+      } else {
+        history.pushState({view:'list'}, '', '');
+      }
+      render();
+      scrollTo(0,0);
+    }
+
+    window.closeActiveSheet = () => {
+      if(activeSheet) closeSheet(activeSheet);
+    };
+
+    function render(){
+      syncAndroidState();
+      view==='list'?list():detail();
+    }
+    function list(){
+      const cs=S.customers.filter(c=>c.name.toLowerCase().includes(q.toLowerCase()));
+      let get=0,give=0;S.customers.forEach(c=>{const b=bal(c);b>0?get+=b:give-=b});
+      cs.sort((a,b)=>Math.abs(bal(b))-Math.abs(bal(a)));
+      const selCustCount = selectedCustomers.size;
+
+      $('#app').innerHTML=`<header>
+        <h1>My Khata</h1>
+        <button id="listSelToggle" title="Select customers" style="font-size:18px">${isListSelectMode?'✕':'☑'}</button>
+        <button id="bk" title="Backup">⛁</button>
+      </header>
+      <div class="sum"><div><small>You will get</small><b class="g">${money(get)}</b></div><div><small>You will give</small><b class="r">${money(give)}</b></div></div>
+      <div class="search"><input id="q" placeholder="${isListSelectMode?`Selected (${selCustCount}) - Search customer`:'Search customer'}" value="${esc(q)}"></div>
+      ${cs.length?cs.map(c=>{
+        const b=bal(c);
+        const isSel = selectedCustomers.has(c.id);
+        return `<div class="row ${isSel?'sel':''}" data-id="${c.id}">
+          <div style="display:flex;align-items:center;gap:10px">
+            ${isListSelectMode?`<input type="checkbox" ${isSel?'checked':''} style="width:20px;height:20px;pointer-events:none">`:''}
+            <div class="av">${esc(c.name[0].toUpperCase())}</div>
+          </div>
+          <div class="nm"><div>${esc(c.name)}</div><small>${c.entries.length} entries</small></div>
+          <div class="amt ${b>0?'g':b<0?'r':''}">${money(b)}<small>${b>0?'You will get':b<0?'You will give':'Settled'}</small></div>
+        </div>`;
+      }).join(''):`<div class="empty">${S.customers.length?'No match.':'No customers yet. Tap “Add customer”.'}</div>`}
+
+      ${isListSelectMode?`
+        <div class="bar" style="background:var(--card);border-top:1px solid var(--bd)">
+          <button id="delSelCust" class="bg" ${selCustCount===0?'disabled style="opacity:0.5"':''}>Delete Selected Customers (${selCustCount})</button>
+        </div>
+      `:`
+        <button class="fab" id="add">＋ Add customer</button>
+      `}`;
+
+      $('#q').oninput=e=>{q=e.target.value;const p=e.target.selectionStart;list();const i=$('#q');i.focus();i.setSelectionRange(p,p)};
+      $('#listSelToggle').onclick=()=>{
+        isListSelectMode = !isListSelectMode;
+        if(!isListSelectMode) selectedCustomers.clear();
+        list();
+      };
+      $('#bk').onclick=backupSheet;
+
+      if(isListSelectMode){
+        const delBtn = $('#delSelCust');
+        if(delBtn){
+          delBtn.onclick=()=>{
+            if(selectedCustomers.size > 0){
+              S.customers = S.customers.filter(c=>!selectedCustomers.has(c.id));
+              save();
+              selectedCustomers.clear();
+              isListSelectMode = false;
+              render();
+            }
+          };
+        }
+        document.querySelectorAll('.row').forEach(r=>{
+          r.onclick=()=>{
+            const id = r.dataset.id;
+            if(selectedCustomers.has(id)) selectedCustomers.delete(id);
+            else selectedCustomers.add(id);
+            list();
+          };
+        });
+      } else {
+        document.querySelectorAll('.row').forEach(r=>r.onclick=()=>navigate('detail', r.dataset.id));
+        $('#add').onclick=()=>custSheet();
+      }
+    }
+    function detail(){
+      const c=S.customers.find(x=>x.id===cur);if(!c){navigate('list');return}
+      const b=bal(c);let run=0;
+      const asc=[...c.entries].sort((a,b)=>a.t-b.t).map(e=>{run+=e.type==='gave'?e.amt:-e.amt;return{...e,run}}).reverse();
+      const selCount = selectedEntries.size;
+
+      $('#app').innerHTML=`<header>
+        <button id="back">←</button>
+        <h1>${esc(c.name)}</h1>
+        <button id="selToggle" title="Select entries" style="font-size:18px">${isSelectMode?'✕':'☑'}</button>
+        <button id="ed" title="Edit customer">✎</button>
+      </header>
+      <div class="bal"><span>${b>0?'You will get':b<0?'You will give':'Settled'}</span><b class="${b>0?'g':b<0?'r':''}">${money(b)}</b></div>
+      <div class="colh"><span>${isSelectMode?`SELECTED (${selCount})`:'ENTRIES'}</span><span style="text-align:right">YOU GAVE</span><span style="text-align:right">YOU GOT</span></div>
+      ${asc.length?asc.map(e=>{
+        const isSel = selectedEntries.has(e.id);
+        return `<div class="ent ${isSel?'sel':''}" data-id="${e.id}">
+          <div style="display:flex;align-items:center;gap:10px">
+            ${isSelectMode?`<input type="checkbox" ${isSel?'checked':''} style="width:20px;height:20px;pointer-events:none">`:''}
+            <div>${fmtT(e.t)}${e.note?`<div>${esc(e.note)}</div>`:''}<small>Bal ${e.run<0?'-':''}${money(e.run)}</small></div>
+          </div>
+          ${e.type==='gave'?`<div class="a gv">${money(e.amt)}</div><div></div>`:`<div></div><div class="a gt">${money(e.amt)}</div>`}
+        </div>`;
+      }).join(''):'<div class="empty">No entries yet.</div>'}
+
+      ${isSelectMode?`
+        <div class="bar" style="background:var(--card);border-top:1px solid var(--bd)">
+          <button id="delSel" class="bg" ${selCount===0?'disabled style="opacity:0.5"':''}>Delete Selected (${selCount})</button>
+        </div>
+      `:`
+        <div class="bar"><button class="bg" id="gv">You gave ₹</button><button class="bt" id="gt">You got ₹</button></div>
+      `}`;
+
+      $('#back').onclick=()=>navigate('list');
+      $('#selToggle').onclick=()=>{
+        isSelectMode = !isSelectMode;
+        if(!isSelectMode) selectedEntries.clear();
+        detail();
+      };
+      $('#ed').onclick=()=>custSheet(c);
+
+      if(isSelectMode){
+        const delBtn = $('#delSel');
+        if(delBtn){
+          delBtn.onclick=()=>{
+            if(selectedEntries.size > 0){
+              c.entries = c.entries.filter(e=>!selectedEntries.has(e.id));
+              save();
+              selectedEntries.clear();
+              isSelectMode = false;
+              render();
+            }
+          };
+        }
+        document.querySelectorAll('.ent').forEach(r=>{
+          r.onclick=()=>{
+            const id = r.dataset.id;
+            if(selectedEntries.has(id)) selectedEntries.delete(id);
+            else selectedEntries.add(id);
+            detail();
+          };
+        });
+      } else {
+        $('#gv').onclick=()=>entrySheet(c,'gave');
+        $('#gt').onclick=()=>entrySheet(c,'got');
+        document.querySelectorAll('.ent').forEach(r=>r.onclick=()=>entrySheet(c,null,c.entries.find(e=>e.id===r.dataset.id)));
+      }
+    }
+    function sheet(html){
+      if(activeSheet) activeSheet.remove();
+      const m=document.createElement('div');
+      m.className='mask';
+      m.innerHTML=`<div class="sheet">${html}</div>`;
+      m.onclick=e=>{if(e.target===m) closeSheet(m);};
+      document.body.appendChild(m);
+      activeSheet = m;
+      syncAndroidState();
+      return m;
+    }
+    function closeSheet(m){
+      if(activeSheet === m){
+        activeSheet = null;
+      }
+      if(m && m.parentNode) m.remove();
+      syncAndroidState();
+    }
+    function custSheet(c){
+      const m=sheet(`<h2>${c?'Edit customer':'Add customer'}</h2><label>Name</label><input id="n" value="${c?esc(c.name):''}" maxlength="60"><div class="err" id="er"></div>
+      <div class="btns">
+        ${c?'<button class="d" id="del" style="background:var(--rb)">Delete Customer</button>':''}
+        <button class="p" id="ok">Save</button>
+      </div>`);
+      const n=m.querySelector('#n');n.focus();
+      m.querySelector('#ok').onclick=()=>{const v=n.value.trim();if(!v){m.querySelector('#er').textContent='Enter a name.';return}
+        if(c)c.name=v;else{const nc={id:uid(),name:v,entries:[]};S.customers.push(nc);cur=nc.id;view='detail'}
+        save();closeSheet(m);render()};
+      if(c){
+        const d=m.querySelector('#del');
+        d.onclick=()=>{
+          if(d.dataset.s){
+            S.customers=S.customers.filter(x=>x!==c);
+            save();
+            closeSheet(m);
+            navigate('list');
+          } else {
+            d.dataset.s=1;
+            d.textContent='Tap again to confirm delete';
+            d.style.background='var(--r)';
+            d.style.color='#fff';
+          }
+        };
+      }
+    }
+    function entrySheet(c,type,e){
+      const t=e?e.type:type,isGave=t==='gave';
+      const m=sheet(`<h2 class="${isGave?'r':'g'}">${e?'Edit entry':isGave?'You gave':'You got'}</h2>
+      <label>Amount (₹)</label><input id="a" inputmode="decimal" placeholder="0.00" value="${e?(e.amt/100).toFixed(2):''}">
+      <label>Date &amp; time</label><input id="t" type="datetime-local" value="${localIso(e?e.t:Date.now())}">
+      <label>Description (optional)</label><input id="d" maxlength="120" value="${e?esc(e.note||''):''}">
+      <div class="err" id="er"></div>
+      <div class="btns">${e?'<button class="d" id="del">Delete</button>':''}<button class="p" id="ok">Save</button></div>`);
+      m.querySelector('#a').focus();
+      m.querySelector('#ok').onclick=()=>{
+        const raw=m.querySelector('#a').value.trim().replace(/,/g,''),er=m.querySelector('#er');
+        if(!/^\d+(\.\d{1,2})?$/.test(raw)){er.textContent='Enter a valid amount (max 2 decimals).';return}
+        const amt=Math.round(parseFloat(raw)*100);if(amt<=0){er.textContent='Amount must be more than 0.';return}
+        const tv=new Date(m.querySelector('#t').value).getTime();if(isNaN(tv)){er.textContent='Pick a date and time.';return}
+        const note=m.querySelector('#d').value.trim();
+        if(e){e.amt=amt;e.t=tv;e.note=note}else c.entries.push({id:uid(),t:tv,amt,type:t,note});
+        save();closeSheet(m);render()};
+      if(e){const d=m.querySelector('#del');d.onclick=()=>{if(d.dataset.s){c.entries=c.entries.filter(x=>x!==e);save();closeSheet(m);render()}else{d.dataset.s=1;d.textContent='Tap again to delete'}}}
+    }
+    function backupSheet(){
+      const signedIn = window.AndroidBridge && window.AndroidBridge.isSignedIn && window.AndroidBridge.isSignedIn();
+      const lastSync = localStorage.getItem(LAST_SYNC_KEY);
+      const fmtSync = lastSync ? new Date(parseInt(lastSync)).toLocaleString('en-IN', {day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'}) : 'Never';
+
+      const m=sheet(`<h2>Google Drive Backup</h2>
+      <label>${signedIn?'Connected to Google Drive':'Connect your Google Account to auto-sync your ledger data to Google Drive.'}</label>
+      <div class="btns">
+        ${signedIn?'<button class="p" id="syncNow">Sync Now</button><button class="d" id="restoreDrive">Restore</button><button id="disc" style="background:var(--bg);color:var(--r)">Disconnect</button>':'<button class="p" id="gConn">Connect Google Account</button>'}
+      </div>
+      <div class="err" id="syncEr" style="margin-top:6px;font-size:13px">Last synced: <b id="syncTime">${fmtSync}</b></div>
+      <hr style="border:0;border-top:1px solid var(--bd);margin:12px 0">
+      <label>Local Backup Text (Copy/Paste):</label>
+      <textarea id="b" rows="4">${esc(JSON.stringify(S))}</textarea><div class="err" id="er"></div>
+      <div class="btns"><button id="cp">Copy</button><button id="rs">Restore Local</button></div>`);
+
+      const b=m.querySelector('#b'),er=m.querySelector('#er'),ser=m.querySelector('#syncEr');
+      m.querySelector('#cp').onclick=async()=>{try{await navigator.clipboard.writeText(b.value);er.textContent='Copied.'}catch(x){b.select();er.textContent='Select all and copy manually.'}};
+      m.querySelector('#rs').onclick=()=>{try{const o=JSON.parse(b.value);if(!o||!Array.isArray(o.customers))throw 0;S=o;save();closeSheet(m);view='list';render()}catch(x){er.textContent='That is not a valid backup.'}};
+
+      if(signedIn){
+        m.querySelector('#syncNow').onclick=()=>{if(window.AndroidBridge){window.AndroidBridge.autoSync(JSON.stringify(S));ser.textContent='Syncing...';}};
+        m.querySelector('#restoreDrive').onclick=()=>{if(window.AndroidBridge){window.AndroidBridge.restoreFromDrive();ser.textContent='Restoring...';}};
+        m.querySelector('#disc').onclick=()=>{if(window.AndroidBridge){window.AndroidBridge.disconnectGoogleAccount();closeSheet(m);backupSheet();}};
+      } else {
+        const gc=m.querySelector('#gConn');
+        if(gc) gc.onclick=()=>window.AndroidBridge.connectGoogleAccount();
+      }
+
+      window.onSyncStatus=(success,msg)=>{
+        if(ser){
+          if(success){
+            const t=Date.now();
+            localStorage.setItem(LAST_SYNC_KEY, t);
+            const ft=new Date(t).toLocaleString('en-IN', {day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'});
+            ser.innerHTML=`<span style="color:var(--g)">${msg}</span> (Last synced: <b id="syncTime">${ft}</b>)`;
+          } else {
+            ser.innerHTML=`<span style="color:var(--r)">${msg}</span>`;
+          }
+        }
+      };
+      window.onGoogleConnected=email=>{
+        if(window.AndroidBridge) window.AndroidBridge.restoreFromDrive();
+      };
+      window.onGoogleDisconnected=()=>{
+        closeSheet(m);
+        backupSheet();
+      };
+    }
+    window.onRestoreData=json=>{
+      try{
+        const o=JSON.parse(json);
+        if(o&&Array.isArray(o.customers)){
+          S=o;
+          save();
+          view='list';
+          render();
+        }
+      }catch(e){}
+    };
+    render();
+</script></body></html>
