@@ -124,6 +124,7 @@
           </h1>
           ${S.profileName ? `<small style="font-size:11px;opacity:0.85;display:block;line-height:1">My Khata Ledger</small>` : ''}
         </div>
+        <button id="aboutBtn" title="About App" style="font-size:18px">ℹ</button>
         <button id="listSelToggle" title="Select customers" style="font-size:18px">${isListSelectMode?'✕':'☑'}</button>
         <button id="bk" title="Backup">⛁</button>
       </header>
@@ -158,6 +159,7 @@
       };
       $('#bk').onclick=backupSheet;
       const hp=$('#hdrProfile'); if(hp) hp.onclick=profileSheet;
+      const ab=$('#aboutBtn'); if(ab) ab.onclick=aboutSheet;
 
       if(isListSelectMode){
         const delBtn = $('#delSelCust');
@@ -271,6 +273,26 @@
         closeSheet(m);
         render();
       };
+    }
+    function aboutSheet(){
+      const ver = (window.AndroidBridge && window.AndroidBridge.getAppVersion) ? window.AndroidBridge.getAppVersion() : '1.0';
+      const m = sheet(`<h2>About My Khata</h2>
+      <div style="text-align:center;padding:12px 0">
+        <div style="font-size:36px;margin-bottom:6px">📖</div>
+        <b style="font-size:18px;display:block">My Khata Ledger</b>
+        <small style="color:var(--mu);display:block;margin-top:4px">Version ${esc(ver)}</small>
+      </div>
+      <hr style="border:0;border-top:1px solid var(--bd);margin:8px 0">
+      <p style="font-size:13px;color:var(--mu);line-height:1.5;margin:8px 0 0 0">
+        A simple, secure, and offline-first digital ledger to manage customer accounts, daily transactions, and instant PDF statements with Google Drive backup.
+      </p>
+      <div style="margin-top:12px;font-size:12px;color:var(--mu);text-align:center">
+        Developed with ❤️ for small businesses
+      </div>
+      <div class="btns" style="margin-top:12px">
+        <button class="p" id="closeAb">Close</button>
+      </div>`);
+      m.querySelector('#closeAb').onclick = () => closeSheet(m);
     }
     function exportSheet(c){
       const b=bal(c);

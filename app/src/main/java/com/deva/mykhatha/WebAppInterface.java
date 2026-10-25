@@ -76,4 +76,14 @@ public class WebAppInterface {
             PdfGenerator.generateAndSharePdf(activity, customerName, balanceText, entriesJsonStr, profileName);
         });
     }
+
+    @JavascriptInterface
+    public String getAppVersion() {
+        try {
+            return activity.getPackageManager()
+                    .getPackageInfo(activity.getPackageName(), 0).versionName;
+        } catch (Exception e) {
+            return "1.0";
+        }
+    }
 }
