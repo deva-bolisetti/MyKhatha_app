@@ -1,5 +1,6 @@
 package com.deva.mykhatha;
 
+import android.content.Intent;
 import android.webkit.JavascriptInterface;
 
 public class WebAppInterface {
@@ -50,5 +51,29 @@ public class WebAppInterface {
     @JavascriptInterface
     public boolean isSignedIn() {
         return driveSyncManager.isSignedIn();
+    }
+
+    @JavascriptInterface
+    public void shareText(String text) {
+        activity.runOnUiThread(() -> {
+            Intent intent = new Intent(Intent.ACTION_SEND);
+            intent.setType("text/plain");
+            intent.putExtra(Intent.EXTRA_TEXT, text);
+            Intent chooser = Intent.createChooser(intent, "Share Ledger via");
+            chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            activity.startActivity(chooser);
+        });
+    }
+
+    @JavascriptInterface
+    public void sharePdf(String customerName, String balanceText, String entriesJsonStr) {
+        sharePdf(customerName, balanceText, entriesJsonStr, "");
+    }
+
+    @JavascriptInterface
+    public void sharePdf(String customerName, String balanceText, String entriesJsonStr, String profileName) {
+        activity.runOnUiThread(() -> {
+            PdfGenerator.generateAndSharePdf(activity, customerName, balanceText, entriesJsonStr, profileName);
+        });
     }
 }
