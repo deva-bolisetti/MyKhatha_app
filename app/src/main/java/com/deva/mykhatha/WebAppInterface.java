@@ -67,8 +67,13 @@ public class WebAppInterface {
 
     @JavascriptInterface
     public void sharePdf(String customerName, String balanceText, String entriesJsonStr) {
+        sharePdf(customerName, balanceText, entriesJsonStr, "");
+    }
+
+    @JavascriptInterface
+    public void sharePdf(String customerName, String balanceText, String entriesJsonStr, String profileName) {
         activity.runOnUiThread(() -> {
-            PdfGenerator.generateAndSharePdf(activity, customerName, balanceText, entriesJsonStr);
+            PdfGenerator.generateAndSharePdf(activity, customerName, balanceText, entriesJsonStr, profileName);
         });
     }
 }

@@ -118,7 +118,12 @@
       const selCustCount = selectedCustomers.size;
 
       $('#app').innerHTML=`<header>
-        <h1>My Khata</h1>
+        <div style="flex:1;min-width:0;cursor:pointer" id="hdrProfile" title="Tap to edit profile name">
+          <h1 style="margin:0;font-size:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">
+            ${esc(S.profileName || 'My Khata')} <span style="font-size:13px;opacity:0.85">✎</span>
+          </h1>
+          ${S.profileName ? `<small style="font-size:11px;opacity:0.85;display:block;line-height:1">My Khata Ledger</small>` : ''}
+        </div>
         <button id="listSelToggle" title="Select customers" style="font-size:18px">${isListSelectMode?'✕':'☑'}</button>
         <button id="bk" title="Backup">⛁</button>
       </header>
@@ -152,6 +157,7 @@
         list();
       };
       $('#bk').onclick=backupSheet;
+      const hp=$('#hdrProfile'); if(hp) hp.onclick=profileSheet;
 
       if(isListSelectMode){
         const delBtn = $('#delSelCust');
@@ -249,9 +255,28 @@
         document.querySelectorAll('.ent').forEach(r=>r.onclick=()=>entrySheet(c,null,c.entries.find(e=>e.id===r.dataset.id)));
       }
     }
+    function profileSheet(){
+      const m=sheet(`<h2>Set Profile Name</h2>
+      <label>Your Business or Profile Name</label>
+      <input id="pName" value="${esc(S.profileName||'')}" maxlength="60" placeholder="e.g. Deva's Store">
+      <div class="err" id="er"></div>
+      <div class="btns">
+        <button class="p" id="okP">Save</button>
+      </div>`);
+      const input=m.querySelector('#pName');
+      input.focus();
+      m.querySelector('#okP').onclick=()=>{
+        S.profileName = input.value.trim();
+        save();
+        closeSheet(m);
+        render();
+      };
+    }
     function exportSheet(c){
       const b=bal(c);
-      let text = `*My Khata Ledger - ${c.name}*\n`;
+      const profileName = (S.profileName || '').trim();
+      let text = profileName ? `*${profileName}*\n` : '';
+      text += `*Ledger Statement - ${c.name}*\n`;
       text += `Current Balance: ${b>0?'You will get ':'You will give '}${money(b)}\n`;
       text += `----------------------------------\n`;
       let run=0;
@@ -262,7 +287,7 @@
         const type = e.type === 'gave' ? 'Gave' : 'Got';
         text += `${dt}: ${type} ₹${(e.amt/100).toFixed(2)}${e.note?' ('+e.note+')':''} [Bal: ₹${(Math.abs(run)/100).toFixed(2)}]` + (run<0?' Dr':' Cr') + `\n`;
       });
-      text += `\nGenerated via My Khata App`;
+      text += `\nGenerated via ${profileName ? profileName + ' (My Khata App)' : 'My Khata App'}`;
 
       const m=sheet(`<h2>Export Ledger</h2>
       <label>Share ${esc(c.name)}'s statement as PDF or text:</label>
@@ -278,7 +303,7 @@
 
       m.querySelector('#shPdf').onclick = () => {
         if(window.AndroidBridge && window.AndroidBridge.sharePdf){
-          window.AndroidBridge.sharePdf(c.name, balText, JSON.stringify(asc));
+          window.AndroidBridge.sharePdf(c.name, balText, JSON.stringify(asc), profileName);
           closeSheet(m);
         } else {
           er.textContent = 'PDF sharing is available in the Android app.';
