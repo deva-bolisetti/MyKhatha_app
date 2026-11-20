@@ -13,10 +13,34 @@ import java.nio.charset.StandardCharsets;
 public class DriveApiHelper {
     private static final String TAG = "DriveApiHelper";
     private static final String FILENAME = "my_khata_backup.json";
+    private static final int CONNECT_TIMEOUT_MS = 15000;
+    private static final int READ_TIMEOUT_MS = 30000;
+
+    /**
+     * Set when the last backup lookup found no file at all, as opposed to the
+     * lookup or download failing. Callers need this to avoid telling the user
+     * "no backup found" when the backup exists but is merely unreachable.
+     */
+    private static boolean lastBackupMissing = false;
     private static String lastError = "Unknown error";
 
     public static String getLastError() {
         return lastError;
+    }
+
+    public static boolean wasLastBackupMissing() {
+        return lastBackupMissing;
+    }
+
+    /**
+     * Applies connection and read timeouts so a stalled network can never hang a
+     * sync or restore thread forever.
+     */
+    private static HttpURLConnection openConnection(URL url) throws Exception {
+        HttpURLConnection conn = (HttpURLConnection) url.openConnection();
+        conn.setConnectTimeout(CONNECT_TIMEOUT_MS);
+        conn.setReadTimeout(READ_TIMEOUT_MS);
+        return conn;
     }
 
     public static boolean uploadBackup(String accessToken, String jsonData) {
@@ -39,12 +63,18 @@ public class DriveApiHelper {
 
     public static String downloadBackup(String accessToken) {
         lastError = "";
+        lastBackupMissing = false;
         try {
             String fileId = findFileId(accessToken);
-            if (fileId == null) return null;
+            if (fileId == null) {
+                if (lastError == null || lastError.isEmpty()) {
+                    lastBackupMissing = true;
+                }
+                return null;
+            }
 
             URL url = new URL("https://www.googleapis.com/drive/v3/files/" + fileId + "?alt=media");
-            HttpURLConnection conn = (HttpURLConnection) url.openConnection();
+            HttpURLConnection conn = openConnection(url);
             conn.setRequestMethod("GET");
             conn.setRequestProperty("Authorization", "Bearer " + accessToken);
 
@@ -72,7 +102,7 @@ public class DriveApiHelper {
         try {
             String query = "name='" + FILENAME + "' and trashed=false";
             URL url = new URL("https://www.googleapis.com/drive/v3/files?q=" + java.net.URLEncoder.encode(query, StandardCharsets.UTF_8.toString()));
-            HttpURLConnection conn = (HttpURLConnection) url.openConnection();
+            HttpURLConnection conn = openConnection(url);
             conn.setRequestMethod("GET");
             conn.setRequestProperty("Authorization", "Bearer " + accessToken);
 
@@ -105,7 +135,7 @@ public class DriveApiHelper {
         try {
             String boundary = "foo_bar_boundary";
             URL url = new URL("https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart");
-            HttpURLConnection conn = (HttpURLConnection) url.openConnection();
+            HttpURLConnection conn = openConnection(url);
             conn.setRequestMethod("POST");
             conn.setRequestProperty("Authorization", "Bearer " + accessToken);
             conn.setRequestProperty("Content-Type", "multipart/related; boundary=" + boundary);
@@ -141,7 +171,7 @@ public class DriveApiHelper {
     private static boolean updateFileContent(String accessToken, String fileId, String jsonData) {
         try {
             URL url = new URL("https://www.googleapis.com/upload/drive/v3/files/" + fileId + "?uploadType=media");
-            HttpURLConnection conn = (HttpURLConnection) url.openConnection();
+            HttpURLConnection conn = openConnection(url);
             conn.setRequestMethod("PATCH");
             conn.setRequestProperty("Authorization", "Bearer " + accessToken);
             conn.setRequestProperty("Content-Type", "application/json");

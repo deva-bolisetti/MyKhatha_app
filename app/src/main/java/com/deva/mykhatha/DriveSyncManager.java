@@ -128,16 +128,23 @@ public class DriveSyncManager {
                         "oauth2:" + DRIVE_SCOPE
                 );
                 String jsonData = DriveApiHelper.downloadBackup(token);
+                final String failure = (jsonData == null && !DriveApiHelper.wasLastBackupMissing())
+                        ? "Restore failed: " + DriveApiHelper.getLastError()
+                        : null;
                 activity.runOnUiThread(() -> {
                     if (listener != null) {
-                        listener.onRestoreComplete(jsonData != null, jsonData);
+                        listener.onRestoreComplete(jsonData != null,
+                                jsonData != null ? jsonData : failure);
                     }
                 });
             } catch (Exception e) {
                 Log.e(TAG, "Restore from Drive error", e);
+                final String err = e.getLocalizedMessage() != null
+                        ? e.getLocalizedMessage()
+                        : e.getClass().getSimpleName();
                 activity.runOnUiThread(() -> {
                     if (listener != null) {
-                        listener.onRestoreComplete(false, "Not signed in");
+                        listener.onRestoreComplete(false, "Restore failed: " + err);
                     }
                 });
             }

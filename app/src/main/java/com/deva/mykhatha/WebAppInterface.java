@@ -78,6 +78,11 @@ public class WebAppInterface {
     }
 
     @JavascriptInterface
+    public void pickPdfForImport() {
+        activity.runOnUiThread(activity::startPdfPicker);
+    }
+
+    @JavascriptInterface
     public String getAppVersion() {
         try {
             return activity.getPackageManager()

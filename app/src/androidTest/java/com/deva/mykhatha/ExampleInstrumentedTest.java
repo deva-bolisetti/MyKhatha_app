@@ -1,4 +1,4 @@
-package com.example.mykhatha;
+package com.deva.mykhatha;
 
 import android.content.Context;
 
@@ -21,6 +21,6 @@ public class ExampleInstrumentedTest {
     public void useAppContext() {
         // Context of the app under test.
         Context appContext = InstrumentationRegistry.getInstrumentation().getTargetContext();
-        assertEquals("com.example.mykhatha", appContext.getPackageName());
+        assertEquals("com.deva.mykhatha", appContext.getPackageName());
     }
 }
