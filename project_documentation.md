@@ -8,6 +8,7 @@ This document provides a comprehensive overview of the **My Khata** Android appl
 My Khata is a lightweight transactional ledger web application (`index.html`) featuring:
 - **Client-Side Storage**: Powered by HTML5 `localStorage` (`khata_v1`).
 - **Local Currency Formatting**: Formatted in Indian Rupees (`en-IN` for ₹).
+- **PDF Customer Statement Import (v2.1)**: Parses customer PDF transaction statements from Khatabook and other ledger apps using native `PdfImporter` (PDFBox) with preview and confirmation before saving.
 - **Android WebView Container**: Wraps the web ledger in a native Android app with DOM storage, JavaScript execution, and file access enabled.
 - **Automated Cloud Backup**: Seamless background sync and restore with the user's personal Google Drive (`my_khata_backup.json`).
 
@@ -19,9 +20,12 @@ My Khata is a lightweight transactional ledger web application (`index.html`) fe
 - **[MainActivity.java](file:///C:/Users/devab/AndroidStudioProjects/MyKhatha/app/src/main/java/com/deva/mykhatha/MainActivity.java)**:
   - Initializes the `WebView`, configures `WebSettings` (JavaScript enabled, DOM storage enabled, file access enabled).
   - Registers the JavaScript interface bridge (`WebAppInterface`).
+  - Launches PDF document picker for PDF statement import and forwards parsed JSON to JS (`onPdfParsed`).
   - Handles back navigation via modern AndroidX `OnBackPressedDispatcher` to support SPA history and modal closing.
+- **[PdfImporter.java](file:///C:/Users/devab/AndroidStudioProjects/MyKhatha/app/src/main/java/com/deva/mykhatha/PdfImporter.java)**:
+  - Uses PDFBox for Android (`PDFBoxResourceLoader`) to extract text and parse customer names, phone numbers, transaction dates, debit/credit types (gave/got), and amounts.
 - **[WebAppInterface.java](file:///C:/Users/devab/AndroidStudioProjects/MyKhatha/app/src/main/java/com/deva/mykhatha/WebAppInterface.java)**:
-  - Exposes native Android functions (`connectGoogleAccount`, `disconnectGoogleAccount`, `autoSync`, `restoreFromDrive`, `isSignedIn`, `updateState`) to JavaScript via `@JavascriptInterface`.
+  - Exposes native Android functions (`connectGoogleAccount`, `disconnectGoogleAccount`, `autoSync`, `restoreFromDrive`, `isSignedIn`, `pickPdfForImport`, `getAppVersion`, `updateState`) to JavaScript via `@JavascriptInterface`.
 - **[DriveSyncManager.java](file:///C:/Users/devab/AndroidStudioProjects/MyKhatha/app/src/main/java/com/deva/mykhatha/DriveSyncManager.java)**:
   - Handles Google Sign-In account selection and token acquisition using Google Play Services (`play-services-auth`).
   - Manages background threads for uploading and downloading backups without blocking the main UI thread.

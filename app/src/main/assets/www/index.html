@@ -25,7 +25,9 @@
         .row .nm small{color:var(--mu)}
         .amt{text-align:right;font-weight:600}.amt small{display:block;font-weight:400;color:var(--mu);font-size:11px}
         .empty{padding:40px 20px;text-align:center;color:var(--mu)}
-        .fab{position:fixed;bottom:calc(16px + env(safe-area-inset-bottom,0px));right:max(16px,calc(50% - 244px));background:var(--pri);color:#fff;border:0;border-radius:28px;padding:14px 22px;font-size:16px;font-weight:600;box-shadow:0 4px 14px rgba(0,0,0,.3)}
+        .fab-group{position:fixed;bottom:calc(16px + env(safe-area-inset-bottom,0px));right:max(16px,calc(50% - 244px));display:flex;gap:10px;z-index:4}
+        .fab{background:var(--pri);color:#fff;border:0;border-radius:28px;padding:14px 20px;font-size:15px;font-weight:600;box-shadow:0 4px 14px rgba(0,0,0,.3);display:flex;align-items:center;gap:6px;cursor:pointer}
+        .fab.sec{background:var(--card);color:var(--pri);border:1px solid var(--bd)}
         .bal{background:var(--card);margin:12px;border-radius:12px;padding:14px 16px;border:1px solid var(--bd);display:flex;justify-content:space-between;align-items:center}
         .bal b{font-size:22px}
         .colh,.ent{display:grid;grid-template-columns:1fr 92px 92px;gap:4px;padding:10px 16px;align-items:center}
@@ -46,17 +48,45 @@
         .err{color:var(--r);font-size:14px;min-height:18px}
     </style></head><body><div id="app"></div>
 <script>
-    const KEY='khata_v1';const LAST_SYNC_KEY='khata_last_sync';let S={customers:[]};
+    const KEY='khata_v1';const LAST_SYNC_KEY='khata_last_sync';const PENDING_SYNC_KEY='khata_pending_sync';let S={customers:[]};
     try{const x=localStorage.getItem(KEY);if(x)S=JSON.parse(x)}catch(e){}
+    let syncTimer=null,syncPending=null;
+    function pushPendingSync(){
+      if(!syncPending) return;
+      const payload=syncPending;
+      syncPending=null;
+      try{localStorage.removeItem(PENDING_SYNC_KEY)}catch(e){}
+      if(payload && window.AndroidBridge) window.AndroidBridge.autoSync(payload);
+    }
     function save(){
       try{
         const json=JSON.stringify(S);
         localStorage.setItem(KEY,json);
         if(window.AndroidBridge && window.AndroidBridge.isSignedIn && window.AndroidBridge.isSignedIn()){
-          window.AndroidBridge.autoSync(json);
+          // Debounce: a single entry edit writes many times; only the last state
+          // is uploaded, never more than once per quiet period. The payload is
+          // also persisted and flushed on hide/pagehide so an edit made right
+          // before the app is backgrounded or killed is not lost.
+          syncPending=json;
+          try{localStorage.setItem(PENDING_SYNC_KEY,json)}catch(e){}
+          clearTimeout(syncTimer);
+          syncTimer=setTimeout(pushPendingSync,2000);
         }
       }catch(e){}
     }
+    // Flush a queued upload before the page stops running, and retry one that was
+    // persisted by a previous session that ended before it could be sent.
+    addEventListener('visibilitychange',()=>{if(document.hidden){clearTimeout(syncTimer);pushPendingSync()}});
+    addEventListener('pagehide',()=>{clearTimeout(syncTimer);pushPendingSync()});
+    (function resumePendingSync(){
+      try{
+        const pending=localStorage.getItem(PENDING_SYNC_KEY);
+        if(pending && window.AndroidBridge && window.AndroidBridge.isSignedIn && window.AndroidBridge.isSignedIn()){
+          syncPending=pending;
+          syncTimer=setTimeout(pushPendingSync,1000);
+        }
+      }catch(e){}
+    })();
     const $=s=>document.querySelector(s);
     const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
     const money=p=>'₹'+(Math.abs(p)/100).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});
@@ -107,6 +137,164 @@
       if(activeSheet) closeSheet(activeSheet);
     };
 
+    function triggerPdfPick(){
+      if(window.AndroidBridge && window.AndroidBridge.pickPdfForImport){
+        window.AndroidBridge.pickPdfForImport();
+      } else {
+        alert('PDF Import is supported on Android device.');
+      }
+    }
+
+    window.onPdfParsed = function(res) {
+      if(!res || !res.success) {
+        const msg = (res && res.error) ? res.error : 'Could not parse customer statement from PDF.';
+        const m = sheet(`<h2>PDF Import Failed</h2>
+        <p style="color:var(--r);font-size:14px;line-height:1.4">${esc(msg)}</p>
+        <div class="btns"><button class="p" id="errOk">OK</button></div>`);
+        m.querySelector('#errOk').onclick = () => closeSheet(m);
+        return;
+      }
+      showPdfConfirmationSheet(res);
+    };
+
+    function showPdfConfirmationSheet(res) {
+      let entries = [...res.entries];
+      let custName = res.customerName || 'Imported Customer';
+
+      function calcTotals() {
+        let totalGave = 0, totalGot = 0;
+        entries.forEach(e => {
+          if (e.type === 'gave') totalGave += e.amt;
+          else totalGot += e.amt;
+        });
+        let netBal = totalGave - totalGot;
+        return { totalGave, totalGot, netBal };
+      }
+
+      function renderSheet() {
+        const totals = calcTotals();
+        const netClass = totals.netBal > 0 ? 'g' : totals.netBal < 0 ? 'r' : '';
+        const netLabel = totals.netBal > 0 ? 'You will get' : totals.netBal < 0 ? 'You will give' : 'Settled';
+
+        const html = `<h2>Confirm Customer Import</h2>
+        <label>Customer Name (Edit if needed)</label>
+        <input id="impCustName" value="${esc(custName)}" maxlength="60" placeholder="Customer Name">
+        ${res.phone ? `<small style="color:var(--mu);display:block;margin-top:-4px">Phone: ${esc(res.phone)}</small>` : ''}
+
+        <div style="background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:12px;margin:4px 0">
+          <div style="display:flex;justify-space-between;align-items:center;margin-bottom:6px">
+            <span style="font-size:13px;color:var(--mu)">Found <b>${entries.length}</b> transactions</span>
+            <span class="${netClass}" style="font-weight:700;font-size:16px">${money(totals.netBal)} <small style="font-weight:normal;font-size:11px;color:var(--mu)">(${netLabel})</small></span>
+          </div>
+          <div style="display:flex;gap:12px;font-size:12px;border-top:1px solid var(--bd);padding-top:6px;margin-top:6px">
+            <div style="flex:1"><span style="color:var(--mu)">Total Gave:</span> <b class="r">${money(totals.totalGave)}</b></div>
+            <div style="flex:1;text-align:right"><span style="color:var(--mu)">Total Got:</span> <b class="g">${money(totals.totalGot)}</b></div>
+          </div>
+        </div>
+
+        <label>Preview Parsed Transactions (${entries.length})</label>
+        <div id="entriesPreview" style="max-height:180px;overflow-y:auto;border:1px solid var(--bd);border-radius:10px;background:var(--card)">
+          ${entries.length ? entries.map((e, idx) => `
+            <div style="display:flex;align-items:center;justify-content:space-between;padding:8px 12px;border-bottom:1px solid var(--bd);font-size:13px">
+              <div style="flex:1;min-width:0;padding-right:8px">
+                <div><b>${fmtT(e.t)}</b></div>
+                ${e.note ? `<small style="color:var(--mu);display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(e.note)}</small>` : ''}
+              </div>
+              <div style="text-align:right;flex:none;display:flex;align-items:center;gap:8px">
+                <span class="${e.type==='gave'?'r':'g'}" style="font-weight:600">${e.type==='gave'?'-':'+'}${money(e.amt)}</span>
+                <button type="button" data-idx="${idx}" class="btnDelImpEntry" title="Remove entry" style="background:none;border:0;color:var(--mu);font-size:14px;padding:2px 4px;cursor:pointer">✕</button>
+              </div>
+            </div>
+          `).join('') : '<div style="padding:16px;text-align:center;color:var(--mu)">No transactions remaining.</div>'}
+        </div>
+
+        <div class="err" id="impErr"></div>
+        <div class="btns">
+          <button type="button" id="cancelImp">Cancel</button>
+          <button type="button" class="p" id="saveImp" ${entries.length === 0 ? 'disabled style="opacity:0.5"' : ''}>Save Customer (${entries.length})</button>
+        </div>`;
+
+        const m = sheet(html);
+
+        const nameInput = m.querySelector('#impCustName');
+        nameInput.oninput = () => { custName = nameInput.value; };
+
+        m.querySelectorAll('.btnDelImpEntry').forEach(btn => {
+          btn.onclick = () => {
+            const idx = parseInt(btn.dataset.idx);
+            entries.splice(idx, 1);
+            renderSheet();
+          };
+        });
+
+        m.querySelector('#cancelImp').onclick = () => closeSheet(m);
+        m.querySelector('#saveImp').onclick = () => {
+          const finalName = (nameInput.value || '').trim();
+          if (!finalName) {
+            m.querySelector('#impErr').textContent = 'Please enter a customer name.';
+            return;
+          }
+          if (entries.length === 0) {
+            m.querySelector('#impErr').textContent = 'No entries to save.';
+            return;
+          }
+
+          const formattedEntries = entries.map(e => ({
+            id: uid(),
+            t: e.t,
+            amt: e.amt,
+            type: e.type,
+            note: e.note || ''
+          }));
+
+          // Importing the same statement twice must not create a second customer
+          // for the same person, which would double-count the list totals.
+          const normalize = v => String(v || '').trim().toLowerCase().replace(/\s+/g, ' ');
+          const key = normalize(finalName);
+          const phoneKey = normalize(res.phone);
+          let existing = S.customers.find(c => normalize(c.name) === key);
+          if (!existing && phoneKey) {
+            existing = S.customers.find(c => normalize(c.phone) === phoneKey);
+          }
+
+          if (existing) {
+            const known = new Set((existing.entries || []).map(e => e.t + '|' + e.amt + '|' + e.type));
+            let added = 0;
+            formattedEntries.forEach(e => {
+              const sig = e.t + '|' + e.amt + '|' + e.type;
+              if (!known.has(sig)) {
+                known.add(sig);
+                existing.entries.push(e);
+                added++;
+              }
+            });
+            if (added === 0) {
+              m.querySelector('#impErr').textContent = 'These transactions are already in "' + existing.name + '".';
+              return;
+            }
+            save();
+            closeSheet(m);
+            navigate('detail', existing.id);
+            return;
+          }
+
+          const newCustomer = {
+            id: uid(),
+            name: finalName,
+            phone: res.phone || '',
+            entries: formattedEntries
+          };
+
+          S.customers.push(newCustomer);
+          save();
+          closeSheet(m);
+          navigate('detail', newCustomer.id);
+        };
+      }
+
+      renderSheet();
+    }
+
     function render(){
       syncAndroidState();
       view==='list'?list():detail();
@@ -124,6 +312,7 @@
           </h1>
           ${S.profileName ? `<small style="font-size:11px;opacity:0.85;display:block;line-height:1">My Khata Ledger</small>` : ''}
         </div>
+        <button id="impHeaderBtn" title="Import Customer from PDF" style="font-size:18px">📥</button>
         <button id="aboutBtn" title="About App" style="font-size:18px">ℹ</button>
         <button id="listSelToggle" title="Select customers" style="font-size:18px">${isListSelectMode?'✕':'☑'}</button>
         <button id="bk" title="Backup">⛁</button>
@@ -141,14 +330,17 @@
           <div class="nm"><div>${esc(c.name)}</div><small>${c.entries.length} entries</small></div>
           <div class="amt ${b>0?'g':b<0?'r':''}">${money(b)}<small>${b>0?'You will get':b<0?'You will give':'Settled'}</small></div>
         </div>`;
-      }).join(''):`<div class="empty">${S.customers.length?'No match.':'No customers yet. Tap “Add customer”.'}</div>`}
+      }).join(''):`<div class="empty">${S.customers.length?'No match.':'No customers yet. Tap “Add customer” or “Import PDF”.'}</div>`}
 
       ${isListSelectMode?`
         <div class="bar" style="background:var(--card);border-top:1px solid var(--bd)">
           <button id="delSelCust" class="bg" ${selCustCount===0?'disabled style="opacity:0.5"':''}>Delete Selected Customers (${selCustCount})</button>
         </div>
       `:`
-        <button class="fab" id="add">＋ Add customer</button>
+        <div class="fab-group">
+          <button class="fab sec" id="btnImportPdf" title="Import customer from PDF statement">📥 Import PDF</button>
+          <button class="fab" id="add">＋ Add customer</button>
+        </div>
       `}`;
 
       $('#q').oninput=e=>{q=e.target.value;const p=e.target.selectionStart;list();const i=$('#q');i.focus();i.setSelectionRange(p,p)};
@@ -160,6 +352,7 @@
       $('#bk').onclick=backupSheet;
       const hp=$('#hdrProfile'); if(hp) hp.onclick=profileSheet;
       const ab=$('#aboutBtn'); if(ab) ab.onclick=aboutSheet;
+      const impH = $('#impHeaderBtn'); if(impH) impH.onclick=triggerPdfPick;
 
       if(isListSelectMode){
         const delBtn = $('#delSelCust');
@@ -185,6 +378,7 @@
       } else {
         document.querySelectorAll('.row').forEach(r=>r.onclick=()=>navigate('detail', r.dataset.id));
         $('#add').onclick=()=>custSheet();
+        const impBtn = $('#btnImportPdf'); if(impBtn) impBtn.onclick=triggerPdfPick;
       }
     }
     function detail(){
@@ -275,7 +469,7 @@
       };
     }
     function aboutSheet(){
-      const ver = (window.AndroidBridge && window.AndroidBridge.getAppVersion) ? window.AndroidBridge.getAppVersion() : '1.0';
+      const ver = (window.AndroidBridge && window.AndroidBridge.getAppVersion) ? window.AndroidBridge.getAppVersion() : '2.1';
       const m = sheet(`<h2>About My Khata</h2>
       <div style="text-align:center;padding:12px 0">
         <div style="font-size:36px;margin-bottom:6px">📖</div>
@@ -284,10 +478,14 @@
       </div>
       <hr style="border:0;border-top:1px solid var(--bd);margin:8px 0">
       <p style="font-size:13px;color:var(--mu);line-height:1.5;margin:8px 0 0 0">
-        A simple, secure, and offline-first digital ledger to manage customer accounts, daily transactions, and instant PDF statements with Google Drive backup.
+        A simple, secure, and offline-first digital ledger to manage customer accounts, daily transactions, PDF statement imports, and Google Drive backups.
       </p>
       <div style="margin-top:12px;font-size:12px;color:var(--mu);text-align:center">
         Developed with ❤️ for small businesses
+      </div>
+      <div style="margin-top:8px;font-size:12px;text-align:center;color:var(--mu)">
+        Reach out for help or bug reports:<br>
+        <a href="mailto:devaraju.bolisetti@gmail.com" style="color:var(--pri);text-decoration:none;font-weight:600">devaraju.bolisetti@gmail.com</a>
       </div>
       <div class="btns" style="margin-top:12px">
         <button class="p" id="closeAb">Close</button>
@@ -353,18 +551,51 @@
       return m;
     }
     function closeSheet(m){
-      if(activeSheet === m){
-        activeSheet = null;
-      }
+      if(activeSheet === m) activeSheet = null;
       if(m && m.parentNode) m.remove();
       syncAndroidState();
     }
+    // Restoring replaces the whole ledger, so it is always confirmed and the
+    // current data is snapshotted first.
+    function confirmRestore(onConfirm){
+      const snap=JSON.stringify(S);
+      const cm=sheet(`<h2>Replace This Device's Ledger?</h2>
+        <p style="font-size:14px;line-height:1.45;color:var(--mu)">
+          The Drive backup will replace the <b>${S.customers.length}</b>
+          customer${S.customers.length===1?'':'s'} on this device.
+          The replaced data is kept on this device as a recovery copy.
+        </p>
+        <div class="btns">
+          <button id="cancelRestore">Cancel</button>
+          <button class="p" id="doRestore">Replace With Drive Backup</button>
+        </div>`);
+      cm.querySelector('#cancelRestore').onclick=()=>closeSheet(cm);
+      cm.querySelector('#doRestore').onclick=()=>{
+        try{localStorage.setItem('khata_pre_restore',snap)}catch(e){}
+        closeSheet(cm);
+        onConfirm();
+      };
+    }
     function custSheet(c){
-      const m=sheet(`<h2>${c?'Edit customer':'Add customer'}</h2><label>Name</label><input id="n" value="${c?esc(c.name):''}" maxlength="60"><div class="err" id="er"></div>
+      const isNew = !c;
+      const m=sheet(`<h2>${c?'Edit customer':'Add customer'}</h2>
+      ${isNew ? `<button type="button" id="btnSheetImpPdf" style="padding:10px 14px;border:1px dashed var(--pri);border-radius:10px;background:var(--card);color:var(--pri);font-weight:600;width:100%;font-size:14px;cursor:pointer">📥 Import Customer from PDF Statement</button><hr style="border:0;border-top:1px solid var(--bd);margin:8px 0">` : ''}
+      <label>Name</label><input id="n" value="${c?esc(c.name):''}" maxlength="60"><div class="err" id="er"></div>
       <div class="btns">
         ${c?'<button class="d" id="del" style="background:var(--rb)">Delete Customer</button>':''}
         <button class="p" id="ok">Save</button>
       </div>`);
+
+      if(isNew){
+        const sheetImp = m.querySelector('#btnSheetImpPdf');
+        if(sheetImp){
+          sheetImp.onclick = () => {
+            closeSheet(m);
+            triggerPdfPick();
+          };
+        }
+      }
+
       const n=m.querySelector('#n');n.focus();
       m.querySelector('#ok').onclick=()=>{const v=n.value.trim();if(!v){m.querySelector('#er').textContent='Enter a name.';return}
         if(c)c.name=v;else{const nc={id:uid(),name:v,entries:[]};S.customers.push(nc);cur=nc.id;view='detail'}
@@ -427,7 +658,7 @@
 
       if(signedIn){
         m.querySelector('#syncNow').onclick=()=>{if(window.AndroidBridge){window.AndroidBridge.autoSync(JSON.stringify(S));ser.textContent='Syncing...';}};
-        m.querySelector('#restoreDrive').onclick=()=>{if(window.AndroidBridge){window.AndroidBridge.restoreFromDrive();ser.textContent='Restoring...';}};
+        m.querySelector('#restoreDrive').onclick=()=>{if(window.AndroidBridge){ser.textContent='Restoring...';confirmRestore(()=>window.AndroidBridge.restoreFromDrive())}};
         m.querySelector('#disc').onclick=()=>{if(window.AndroidBridge){window.AndroidBridge.disconnectGoogleAccount();closeSheet(m);backupSheet();}};
       } else {
         const gc=m.querySelector('#gConn');
@@ -447,7 +678,40 @@
         }
       };
       window.onGoogleConnected=email=>{
-        if(window.AndroidBridge) window.AndroidBridge.restoreFromDrive();
+        // Never restore automatically: a Drive copy can be older or empty, and
+        // replacing local data without consent silently destroys the ledger.
+        const hasLocal = S.customers.length > 0;
+        if(!window.AndroidBridge) return;
+        closeSheet(m);
+        if(!hasLocal){
+          window.AndroidBridge.restoreFromDrive();
+          return;
+        }
+        const cm=sheet(`<h2>Backup Found</h2>
+          <p style="font-size:14px;line-height:1.45;color:var(--mu)">
+            Connected as <b>${esc(email||'')}</b>. This device already has
+            <b>${S.customers.length}</b> customer${S.customers.length===1?'':'s'}.
+          </p>
+          <p style="font-size:13px;line-height:1.45;color:var(--mu)">
+            <b>Restore</b> replaces this device's ledger with the Drive copy.
+            <b>Keep this device</b> leaves the ledger untouched; nothing is
+            uploaded until you choose "Sync Now" or edit an entry.
+          </p>
+          <div class="btns">
+            <button id="keepLocal">Keep This Device</button>
+            <button class="p" id="useDrive">Restore From Drive</button>
+          </div>
+          <div class="err" id="cdEr"></div>`);
+        cm.querySelector('#keepLocal').onclick=()=>{
+          // Do not upload here: overwriting the Drive copy without an explicit
+          // request could destroy a newer backup made on another device.
+          closeSheet(cm);
+          backupSheet();
+        };
+        cm.querySelector('#useDrive').onclick=()=>{
+          closeSheet(cm);
+          confirmRestore(()=>window.AndroidBridge.restoreFromDrive());
+        };
       };
       window.onGoogleDisconnected=()=>{
         closeSheet(m);
@@ -461,6 +725,7 @@
           S=o;
           save();
           view='list';
+          closeActiveSheet();
           render();
         }
       }catch(e){}
