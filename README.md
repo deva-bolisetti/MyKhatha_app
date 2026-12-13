@@ -2,6 +2,8 @@
 
 My Khatha is an Android customer ledger for tracking money you give and receive. Add a customer, record a transaction, and open their ledger to see the running balance in Indian rupees. Entries are saved on the device, so you can keep accounts offline.
 
+**Latest verified signed Android build:** v2.1.1 (version code 3).
+
 ## Statements and backups
 
 - Generate a customer statement as a PDF and share it from the app.
